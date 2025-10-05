@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Startup Metrics Dashboard</title>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* ------------------------- Global Styles ------------------------- */
+    body {
+      font-family: 'Arial', sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f6f8;
+      color: #333;
+    }
+
+    header {
+      background-color: #4a90e2;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: bold;
+    }
+
+    .container {
+      padding: 2rem;
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    /* ------------------------- KPI Cards ------------------------- */
+    .cards {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      justify-content: space-between;
+    }
+
+    .card {
+      flex: 1 1 220px;
+      background-color: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      padding: 1rem;
+      text-align: center;
+      transition: transform 0.2s;
+    }
+
+    .card:hover {
+      transform: translateY(-5px);
+    }
+
+    .card h3 {
+      margin: 0.5rem 0;
+      font-size: 1.2rem;
+      color: #555;
+    }
+
+    .card p {
+      font-size: 1.8rem;
+      margin: 0;
+      font-weight: bold;
+      color: #4a90e2;
+    }
+
+    /* ------------------------- Charts ------------------------- */
+    canvas {
+      background-color: white;
+      border-radius: 12px;
+      padding: 1rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-bottom: 2rem;
+      width: 100% !important;
+      height: auto !important;
+    }
+
+    /* ------------------------- Buttons ------------------------- */
+    .update-btn {
+      background-color: #4a90e2;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 1rem;
+      transition: background-color 0.2s;
+    }
+
+    .update-btn:hover {
+      background-color: #357ABD;
+    }
+
+    /* ------------------------- Monthly Metrics Table ------------------------- */
+    .metrics-table-container {
+      overflow-x: auto;
+      margin-bottom: 2rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background-color: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    th, td {
+      padding: 0.75rem 1rem;
+      text-align: center;
+      border-bottom: 1px solid #ddd;
+    }
+
+    th {
+      background-color: #4a90e2;
+      color: white;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* ------------------------- Responsive Design ------------------------- */
+    @media (max-width: 768px) {
+      .cards {
+        flex-direction: column;
+      }
+      .card {
+        flex: 1 1 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ------------------------- Header ------------------------- -->
+  <header>Startup Metrics Dashboard</header>
+
+  <div class="container">
+
+    <!-- ------------------------- KPI Cards ------------------------- -->
+    <div class="cards">
+      <div class="card">
+        <h3>Total Revenue</h3>
+        <p id="revenue"></p>
+      </div>
+      <div class="card">
+        <h3>Active Users</h3>
+        <p id="activeUsers"></p>
+      </div>
+      <div class="card">
+        <h3>Churn Rate</h3>
+        <p id="churnRate"></p>
+      </div>
+      <div class="card">
+        <h3>Conversion Rate</h3>
+        <p id="conversionRate"></p>
+      </div>
+    </div>
+
+    <!-- ------------------------- Charts ------------------------- -->
+    <canvas id="revenueChart"></canvas>
+    <canvas id="usersChart"></canvas>
+
+    <!-- ------------------------- Monthly Metrics Table ------------------------- -->
+    <div class="metrics-table-container">
+      <table id="monthlyMetricsTable">
+        <thead>
+          <tr>
+            <th>Month/Period</th>
+            <th>MRR ($)</th>
+            <th>New Customers</th>
+            <th>Customer Churn</th>
+            <th>Operating Expenses ($)</th>
+            <th>Cash Balance ($)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Data rows populated by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ------------------------- Action Button ------------------------- -->
+    <button class="update-btn" onclick="randomizeData()">Randomize Data</button>
+
+  </div>
+
+  <script>
+    /* ========================= Local Storage Data ========================= */
+    let kpiData = JSON.parse(localStorage.getItem('kpiData')) || {
+      revenue: 120000,
+      activeUsers: 4500,
+      churnRate: 5,
+      conversionRate: 12
+    };
+
+    let chartData = JSON.parse(localStorage.getItem('chartData')) || {
+      revenueHistory: [10000,12000,15000,17000,20000,22000,24000],
+      usersHistory: [3000,3500,4000,4200,4300,4500,4700]
+    };
+
+    let monthlyMetrics = JSON.parse(localStorage.getItem('monthlyMetrics')) || [
+      { month: 'Jan 2025', mrr: 10000, newCustomers: 50, churn: 5, expenses: 8000, cash: 20000 },
+      { month: 'Feb 2025', mrr: 12000, newCustomers: 60, churn: 4, expenses: 8500, cash: 23500 },
+      { month: 'Mar 2025', mrr: 15000, newCustomers: 70, churn: 6, expenses: 9000, cash: 29500 }
+    ];
+
+    /* ========================= KPI Update Functions ========================= */
+    function updateKPIs() {
+      document.getElementById('revenue').textContent = `$${kpiData.revenue.toLocaleString()}`;
+      document.getElementById('activeUsers').textContent = kpiData.activeUsers.toLocaleString();
+      document.getElementById('churnRate').textContent = `${kpiData.churnRate}%`;
+      document.getElementById('conversionRate').textContent = `${kpiData.conversionRate}%`;
+    }
+
+    /* ========================= Chart.js Configurations ========================= */
+    const revenueChartConfig = {
+      type: 'line',
+      data: {
+        labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul'],
+        datasets: [{
+          label: 'Revenue ($)',
+          data: chartData.revenueHistory,
+          borderColor: '#4a90e2',
+          backgroundColor: 'rgba(74,144,226,0.2)',
+          tension: 0.3,
+          fill: true
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    };
+
+    const usersChartConfig = {
+      type: 'bar',
+      data: {
+        labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul'],
+        datasets: [{ label: 'Active Users', data: chartData.usersHistory, backgroundColor: '#4a90e2' }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+    };
+
+    const revenueChart = new Chart(document.getElementById('revenueChart'), revenueChartConfig);
+    const usersChart = new Chart(document.getElementById('usersChart'), usersChartConfig);
+
+    /* ========================= Monthly Metrics Table ========================= */
+    function renderMonthlyMetrics() {
+      const tbody = document.querySelector('#monthlyMetricsTable tbody');
+      tbody.innerHTML = '';
+      monthlyMetrics.forEach(entry => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+          <td>${entry.month}</td>
+          <td>${entry.mrr.toLocaleString()}</td>
+          <td>${entry.newCustomers}</td>
+          <td>${entry.churn}</td>
+          <td>${entry.expenses.toLocaleString()}</td>
+          <td>${entry.cash.toLocaleString()}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    /* ========================= Save to Local Storage ========================= */
+    function saveData() {
+      localStorage.setItem('kpiData', JSON.stringify(kpiData));
+      localStorage.setItem('chartData', JSON.stringify(chartData));
+      localStorage.setItem('monthlyMetrics', JSON.stringify(monthlyMetrics));
+    }
+
+    /* ========================= Simulate Data Updates ========================= */
+    function randomizeData() {
+      // Randomize KPI
+      kpiData.revenue = Math.floor(Math.random()*200000)+50000;
+      kpiData.activeUsers = Math.floor(Math.random()*5000)+1000;
+      kpiData.churnRate = (Math.random()*10).toFixed(1);
+      kpiData.conversionRate = (Math.random()*20).toFixed(1);
+
+      // Randomize chart
+      chartData.revenueHistory = Array.from({length:7},()=>Math.floor(Math.random()*30000)+5000);
+      chartData.usersHistory = Array.from({length:7},()=>Math.floor(Math.random()*5000)+1000);
+
+      // Randomize monthly metrics
+      monthlyMetrics = monthlyMetrics.map(entry => ({
+        ...entry,
+        mrr: Math.floor(Math.random()*20000)+5000,
+        newCustomers: Math.floor(Math.random()*100)+10,
+        churn: Math.floor(Math.random()*10),
+        expenses: Math.floor(Math.random()*15000)+5000,
+        cash: Math.floor(Math.random()*50000)+10000
+      }));
+
+      // Update UI
+      updateKPIs();
+      revenueChart.data.datasets[0].data = chartData.revenueHistory;
+      revenueChart.update();
+      usersChart.data.datasets[0].data = chartData.usersHistory;
+      usersChart.update();
+      renderMonthlyMetrics();
+
+      saveData();
+    }
+
+    // Initial render
+    updateKPIs();
+    renderMonthlyMetrics();
+    saveData();
+
+  </script>
+
+</body>
+</html>
